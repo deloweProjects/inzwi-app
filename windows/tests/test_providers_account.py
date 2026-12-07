@@ -124,3 +124,11 @@ def test_providers_reconnect_reopens_with_the_new_key() -> None:
     acc.use_account("tok", "http://srv/v1", env)
     pv.reconnect("caimex")
     assert pv.client(Task.CHAT_FAST) is not None and opened == [("http://srv/v1", "tok")] and heard == [True]
+
+
+def test_account_url_falls_back_to_the_built_in_server(monkeypatch):
+
+    monkeypatch.setattr(acc, "DEFAULT_ACCOUNT_URL", "https://built.in/")
+    assert acc.account_url("", {}) == "https://built.in"
+    assert acc.account_url("", {"INZWI_ACCOUNT_URL": "https://env.test"}) == "https://env.test"
+    assert acc.account_url("https://saved.test", {"INZWI_ACCOUNT_URL": "https://env.test"}) == "https://saved.test"

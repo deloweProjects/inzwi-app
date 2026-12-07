@@ -24,6 +24,7 @@ The [Releases](../../releases) page has both apps:
   and follow the setup screens. It is a test build, so Play Protect may warn about it.
 
 **AI credit.** Without AI credit, Inzwi still does the basics offline (opening apps, reading the
-screen, the time, battery). For conversation, translation and seeing, it needs AI credit. Inzwi
-accounts (phone number, EcoCash top-ups) come from the account server in [`server/`](server/), which
-isn't hosted for the public yet. Until it is, choose "own key" in setup and paste a CAIMEx key.
+screen, the time, battery). For conversation, translation and seeing, it needs AI credit. You don't
+need to leave the app for it: in setup, choose "make an account", say your phone number, and you
+get a small free trial; top up with EcoCash from inside the app (payments are in test mode while
+EcoCash approval is pending). If you already have a CAIMEx key, choose "own key" instead.

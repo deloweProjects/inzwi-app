@@ -27,6 +27,7 @@ class Config:
     max_topup_usd: float = 50.0
     prices: dict[str, list[float]] = field(default_factory=dict)
     payments: str = "sandbox"
+    keep_awake: bool = False   # ping our own public address every few minutes (hosts that sleep when idle)
     sandbox_delay: float = 6.0
     ecocash: dict[str, str] = field(default_factory=dict)
     paynow: dict[str, str] = field(default_factory=dict)
@@ -40,8 +41,10 @@ class Config:
         except json.JSONDecodeError:
             prices = {}
         return cls(
-            db_path=env("INZWI_DB", "inzwi.db"),
-            public_url=env("INZWI_PUBLIC_URL", "http://localhost:8787").rstrip("/"),
+            # DATABASE_URL (a postgresql:// address, e.g. Neon) wins over the SQLite file.
+            db_path=env("DATABASE_URL") or env("INZWI_DB", "inzwi.db"),
+            # Render fills in RENDER_EXTERNAL_URL itself, so there it needs no setting.
+            public_url=(env("INZWI_PUBLIC_URL") or env("RENDER_EXTERNAL_URL") or "http://localhost:8787").rstrip("/"),
             caimex_key=env("CAIMEX_API_KEY"),
             caimex_base=env("CAIMEX_BASE_URL", "https://api.caimex.ai/v1").rstrip("/"),
             trial_usd=_f("INZWI_TRIAL_USD", 0.10),
@@ -50,6 +53,7 @@ class Config:
             max_topup_usd=_f("INZWI_MAX_TOPUP_USD", 50.0),
             prices=prices,
             payments=env("INZWI_PAYMENTS", "sandbox").lower(),
+            keep_awake=env("INZWI_KEEP_AWAKE").lower() in ("1", "true", "yes"),
             sandbox_delay=_f("INZWI_SANDBOX_DELAY", 6.0),
             ecocash={k[8:].lower(): env(k) for k in (
                 "ECOCASH_BASE_URL", "ECOCASH_USERNAME", "ECOCASH_PASSWORD", "ECOCASH_MERCHANT_CODE",

@@ -86,7 +86,7 @@ def create_app(cfg: Config | None = None, store: Store | None = None, provider=N
         return who
 
     def topup_json(row) -> dict:
-        balance = store._db.execute("SELECT balance FROM accounts WHERE id=?", (row["account_id"],)).fetchone()[0]
+        balance = store.balance(row["account_id"])
         return {"id": row["id"], "status": row["status"], "message": row["message"],
                 "amount": f"{row['amount'] / 1_000_000:.2f}", "balance_usd": usd(balance)}
 
@@ -231,9 +231,25 @@ def create_app(cfg: Config | None = None, store: Store | None = None, provider=N
         return Response(r.content, status_code=r.status_code, headers=out)
 
     # Pending top-ups whose phone never came back to ask: check them in the background.
+    def keep_awake(now: float, last: float) -> float:
+        """Render's free plan sleeps after 15 idle minutes and takes a minute to wake: too slow
+        for someone waiting on a spoken reply. A request to our own public address every 10
+        minutes counts as traffic. Returns when we last pinged."""
+        if not cfg.keep_awake or not cfg.public_url.startswith("https://") or now - last < 600:
+            return last
+        try:
+            upstream.get(f"{cfg.public_url}/health", timeout=20)
+        except Exception:
+            pass
+        return now
+
+    app.state.keep_awake = keep_awake
+
     def sweeper():
+        pinged = 0.0
         while True:
             time.sleep(30)
+            pinged = keep_awake(time.time(), pinged)
             try:
                 for row in store.pending_topups(older_than=20):
                     if time.time() - row["created"] > 1800:

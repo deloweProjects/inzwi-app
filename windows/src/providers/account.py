@@ -253,10 +253,16 @@ def spoken_number(msisdn: str) -> str:
 
 
 # ---------------------------------------------------------------------- the connection
+# The Inzwi account server built into releases, so a fresh install can make an account without
+# any setup file (the Windows twin of Android's -Pinzwi.accountUrl). '' = none in this build.
+DEFAULT_ACCOUNT_URL = "https://inzwi.onrender.com"
+
+
 def account_url(saved: str = "", env: MutableMapping[str, str] | None = None) -> str:
-    """The account server: the saved one, else INZWI_ACCOUNT_URL. '' = no accounts in this build."""
+    """The account server: the saved one, else INZWI_ACCOUNT_URL, else the built-in one.
+    '' = no accounts in this build."""
     env = os.environ if env is None else env
-    return (saved or env.get("INZWI_ACCOUNT_URL", "")).strip().rstrip("/")
+    return (saved or env.get("INZWI_ACCOUNT_URL", "") or DEFAULT_ACCOUNT_URL).strip().rstrip("/")
 
 
 def use_account(token: str, base_url: str, env: MutableMapping[str, str] | None = None) -> None:

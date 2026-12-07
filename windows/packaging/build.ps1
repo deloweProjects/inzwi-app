@@ -5,7 +5,7 @@
 # models in .\models (scripts\download_speech_models.py, scripts\download_tts_models.py, Kokoro),
 # and Inno Setup 6 for the installer.
 param(
-    [string]$Version = "0.1.0",
+    [string]$Version = "0.1.1",
     [switch]$SkipInstaller
 )
 $ErrorActionPreference = "Stop"

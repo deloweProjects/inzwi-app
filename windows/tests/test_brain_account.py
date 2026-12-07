@@ -192,6 +192,7 @@ def test_setup_own_key_and_no_accounts(monkeypatch) -> None:
 
     desk, spoken, _store, _pv = make(monkeypatch)
     monkeypatch.delenv("INZWI_ACCOUNT_URL")
+    monkeypatch.setattr(acc, "DEFAULT_ACCOUNT_URL", "")  # a build with no server
     g, _ = guide(desk, spoken)
     g.start(EN, from_language=False)
     g.answer("account")

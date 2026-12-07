@@ -1,4 +1,8 @@
-"""The ledger: accounts, device tokens, top-ups and usage, in SQLite.
+"""The ledger: accounts, device tokens, top-ups and usage, in SQLite or Postgres.
+
+``Store("inzwi.db")`` keeps everything in one SQLite file (a server with its own disk).
+``Store("postgresql://...")`` uses a Postgres database instead (Neon, Render Postgres...), for hosts
+whose disk is wiped on every restart, such as Render's free plan.
 
 Money is kept in micro-dollars (integers), so nothing is lost to rounding.
 Tokens are stored only as SHA-256 hashes: a stolen database can't be used to spend.
@@ -11,7 +15,9 @@ import sqlite3
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Any, Iterator
 
 MICRO = 1_000_000
 
@@ -61,6 +67,44 @@ CREATE INDEX IF NOT EXISTS usage_by_account ON usage(account_id);
 """
 
 
+
+def _postgres_schema(schema: str) -> str:
+    """The same tables for Postgres: 64-bit money, double-precision times, a serial usage id."""
+    return (schema.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
+                  .replace("INTEGER", "BIGINT")
+                  .replace("REAL", "DOUBLE PRECISION"))
+
+
+def is_postgres_url(where: str) -> bool:
+    return where.startswith(("postgres://", "postgresql://"))
+
+
+class Row(dict):
+    """A Postgres row that reads like sqlite3.Row: by column name or by position."""
+
+    def __init__(self, names: list[str], values) -> None:
+        super().__init__(zip(names, values))
+        self._values = tuple(values)
+
+    def __getitem__(self, key):
+        return self._values[key] if isinstance(key, int) else super().__getitem__(key)
+
+
+def _row_factory(cursor):
+    names = [d.name for d in (cursor.description or [])]
+    return lambda values: Row(names, values)
+
+
+class _Postgres:
+    """One pooled Postgres connection inside a transaction, spoken to with SQLite's ``?`` marks."""
+
+    def __init__(self, conn) -> None:
+        self._conn = conn
+
+    def execute(self, sql: str, params: tuple = ()):
+        return self._conn.execute(sql.replace("?", "%s"), params)
+
+
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -89,26 +133,51 @@ class Caller:
 
 
 class Store:
-    def __init__(self, path: str):
-        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        self._db.row_factory = sqlite3.Row
-        self._db.execute("PRAGMA journal_mode=WAL") if path != ":memory:" else None
-        self._db.executescript(SCHEMA)
+    def __init__(self, where: str):
+        """[where] is a SQLite file path (or ":memory:") or a postgresql:// address."""
         self._lock = threading.RLock()
+        self._pool = None
+        self.postgres = is_postgres_url(where)
+        if self.postgres:
+            from psycopg_pool import ConnectionPool   # only needed when Postgres is used
+            # check= tests a pooled connection before use: Neon closes idle ones while it sleeps.
+            self._pool = ConnectionPool(where, min_size=1, max_size=4, open=True, timeout=60,
+                                        check=ConnectionPool.check_connection,
+                                        kwargs={"row_factory": _row_factory})
+            with self._pool.connection() as conn:
+                conn.execute(_postgres_schema(SCHEMA))
+            self._lock_row = " FOR UPDATE"
+        else:
+            self._db = sqlite3.connect(where, check_same_thread=False, isolation_level=None)
+            self._db.row_factory = sqlite3.Row
+            self._db.execute("PRAGMA journal_mode=WAL") if where != ":memory:" else None
+            self._db.executescript(SCHEMA)
+            self._lock_row = ""   # SQLite: BEGIN IMMEDIATE already locks the whole file
 
-    def _tx(self):
-        store = self
+    @contextmanager
+    def _tx(self) -> Iterator[Any]:
+        """One transaction: committed when the block ends, rolled back if it raises."""
+        if self._pool is not None:
+            with self._pool.connection() as conn:   # commits on success, rolls back on error
+                yield _Postgres(conn)
+            return
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                yield self._db
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            self._db.execute("COMMIT")
 
-        class _Tx:
-            def __enter__(self):
-                store._lock.acquire()
-                store._db.execute("BEGIN IMMEDIATE")
-                return store._db
+    def close(self) -> None:
+        if self._pool is not None:
+            self._pool.close()
 
-            def __exit__(self, exc, *_):
-                store._db.execute("ROLLBACK" if exc else "COMMIT")
-                store._lock.release()
-        return _Tx()
+    def balance(self, account_id: str) -> int:
+        with self._tx() as db:
+            row = db.execute("SELECT balance FROM accounts WHERE id=?", (account_id,)).fetchone()
+        return row[0] if row else 0
 
     # ------------------------------------------------------------------ accounts
     def sign_up(self, phone: str, language: str, device: str, trial: int) -> tuple[str, str, int]:
@@ -134,10 +203,11 @@ class Store:
         return account_id, token, balance
 
     def caller(self, token: str) -> Caller | None:
-        row = self._db.execute(
-            "SELECT a.id, a.phone, a.balance, a.verified, t.confirmed, t.hash FROM tokens t "
-            "JOIN accounts a ON a.id = t.account_id WHERE t.hash=? AND t.revoked=0",
-            (hash_token(token),)).fetchone()
+        with self._tx() as db:
+            row = db.execute(
+                "SELECT a.id, a.phone, a.balance, a.verified, t.confirmed, t.hash FROM tokens t "
+                "JOIN accounts a ON a.id = t.account_id WHERE t.hash=? AND t.revoked=0",
+                (hash_token(token),)).fetchone()
         if row is None:
             return None
         return Caller(row["id"], row["phone"], row["balance"], bool(row["verified"]), bool(row["confirmed"]), row["hash"])
@@ -160,12 +230,14 @@ class Store:
                        (topup_id, caller.account_id, caller.token_hash, caller.phone, amount, method, provider, now, now))
         return topup_id
 
-    def topup(self, topup_id: str) -> sqlite3.Row | None:
-        return self._db.execute("SELECT * FROM topups WHERE id=?", (topup_id,)).fetchone()
+    def topup(self, topup_id: str):
+        with self._tx() as db:
+            return db.execute("SELECT * FROM topups WHERE id=?", (topup_id,)).fetchone()
 
-    def pending_topups(self, older_than: float = 0) -> list[sqlite3.Row]:
-        return self._db.execute("SELECT * FROM topups WHERE status='pending' AND updated <= ?",
-                                (time.time() - older_than,)).fetchall()
+    def pending_topups(self, older_than: float = 0) -> list:
+        with self._tx() as db:
+            return db.execute("SELECT * FROM topups WHERE status='pending' AND updated <= ?",
+                              (time.time() - older_than,)).fetchall()
 
     def set_provider_ref(self, topup_id: str, ref: str, poll_url: str = "") -> None:
         with self._tx() as db:
@@ -175,7 +247,8 @@ class Store:
         """Mark a top-up paid or failed. Credits the account exactly once. Returns True if it just got paid."""
         assert status in ("paid", "failed", "pending")
         with self._tx() as db:
-            row = db.execute("SELECT * FROM topups WHERE id=?", (topup_id,)).fetchone()
+            # Postgres: FOR UPDATE holds this row, so two checks at once can't both credit it.
+            row = db.execute("SELECT * FROM topups WHERE id=?" + self._lock_row, (topup_id,)).fetchone()
             if row is None or row["status"] != "pending":
                 return False
             db.execute("UPDATE topups SET status=?, message=?, updated=? WHERE id=?", (status, message[:200], time.time(), topup_id))

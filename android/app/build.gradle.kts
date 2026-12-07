@@ -12,11 +12,11 @@ android {
         applicationId = "com.inzwi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         // The Inzwi account server (docs/ACCOUNTS.md). Set it with -Pinzwi.accountUrl=https://... or in
         // gradle.properties; blank = no accounts in this build (users paste a key instead).
-        buildConfigField("String", "ACCOUNT_URL", "\"${(findProperty("inzwi.accountUrl") as String?).orEmpty()}\"")
+        buildConfigField("String", "ACCOUNT_URL", "\"${(findProperty("inzwi.accountUrl") as String?) ?: "https://inzwi.onrender.com"}\"")
     }
     buildFeatures { buildConfig = true }
     buildTypes {

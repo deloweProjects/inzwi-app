@@ -1,4 +1,6 @@
 import json
+import os
+import uuid
 
 import httpx
 import pytest
@@ -35,13 +37,38 @@ def upstream_mock(seen):
     return httpx.Client(transport=httpx.MockTransport(handler))
 
 
+# Every test runs on SQLite. Set INZWI_TEST_POSTGRES to a postgresql:// address (e.g. a Neon
+# database) to run them on Postgres too; each test gets its own schema, dropped afterwards.
+POSTGRES = os.getenv("INZWI_TEST_POSTGRES", "")
+STORES = ["sqlite"] + (["postgres"] if POSTGRES else [])
+
+
+@pytest.fixture(params=STORES)
+def store(request):
+    if request.param == "sqlite":
+        yield Store(":memory:")
+        return
+    import psycopg
+    schema = "test_" + uuid.uuid4().hex[:12]
+    with psycopg.connect(POSTGRES, autocommit=True) as conn:
+        conn.execute(f"CREATE SCHEMA {schema}")
+    sep = "&" if "?" in POSTGRES else "?"
+    s = Store(f"{POSTGRES}{sep}options=-csearch_path%3D{schema}")
+    try:
+        yield s
+    finally:
+        s.close()
+        with psycopg.connect(POSTGRES, autocommit=True) as conn:
+            conn.execute(f"DROP SCHEMA {schema} CASCADE")
+
+
 @pytest.fixture
-def env():
+def env(store):
     clock = Clock()
     seen = []
     cfg = Config(db_path=":memory:", public_url="https://acc.test", caimex_key="real-key", trial_usd=0.10,
                  prices={"caimex/auto": [1.0, 2.0]})
-    app = create_app(cfg, Store(":memory:"), Sandbox(delay=5, clock=clock), upstream_mock(seen))
+    app = create_app(cfg, store, Sandbox(delay=5, clock=clock), upstream_mock(seen))
     return TestClient(app), clock, seen
 
 
@@ -196,3 +223,51 @@ def test_paynow_hash_start_and_poll():
     assert pn.check("top_1", PHONE, p.ref, p.poll_url).status == "paid"
     assert pn.read_update("status=Paid&hash=WRONG").status == "pending"    # forged update ignored
     assert local_number(PHONE) == "0771234567"
+
+
+def test_config_prefers_database_url(monkeypatch):
+    monkeypatch.setenv("INZWI_DB", "local.db")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@host/db?sslmode=require")
+    assert Config.from_env().db_path == "postgresql://u:p@host/db?sslmode=require"
+    monkeypatch.setenv("DATABASE_URL", "")
+    assert Config.from_env().db_path == "local.db"
+
+
+def test_postgres_schema_uses_wide_types():
+    from inzwi_server.db import SCHEMA, _postgres_schema, is_postgres_url
+    pg = _postgres_schema(SCHEMA)
+    assert "BIGSERIAL PRIMARY KEY" in pg and "AUTOINCREMENT" not in pg
+    assert " REAL" not in pg and "DOUBLE PRECISION" in pg   # float4 would round time.time()
+    assert "balance BIGINT" in pg
+    assert is_postgres_url("postgres://x") and is_postgres_url("postgresql://x") and not is_postgres_url("inzwi.db")
+
+
+def test_postgres_rows_read_by_name_and_position():
+    from inzwi_server.db import Row
+    r = Row(["id", "balance"], ("acc_1", 5))
+    assert r["balance"] == 5 and r[0] == "acc_1" and dict(r) == {"id": "acc_1", "balance": 5}
+
+
+def test_keep_awake_pings_own_address_every_ten_minutes():
+    seen = []
+    cfg = Config(db_path=":memory:", public_url="https://acc.test", keep_awake=True)
+    app = create_app(cfg, Store(":memory:"), Sandbox(delay=5), upstream_mock(seen))
+    ping = app.state.keep_awake
+    assert ping(1000.0, 0.0) == 1000.0 and str(seen[-1].url) == "https://acc.test/health"
+    assert ping(1300.0, 1000.0) == 1000.0 and len(seen) == 1     # too soon
+    assert ping(1700.0, 1000.0) == 1700.0 and len(seen) == 2
+
+
+def test_keep_awake_off_by_default():
+    seen = []
+    app = create_app(Config(db_path=":memory:", public_url="https://acc.test"), Store(":memory:"),
+                     Sandbox(delay=5), upstream_mock(seen))
+    assert app.state.keep_awake(5000.0, 0.0) == 0.0 and seen == []
+
+
+def test_public_url_falls_back_to_render_address(monkeypatch):
+    monkeypatch.setenv("INZWI_PUBLIC_URL", "")
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://inzwi.onrender.com/")
+    assert Config.from_env().public_url == "https://inzwi.onrender.com"
+    monkeypatch.setenv("INZWI_PUBLIC_URL", "https://accounts.example.com")
+    assert Config.from_env().public_url == "https://accounts.example.com"
