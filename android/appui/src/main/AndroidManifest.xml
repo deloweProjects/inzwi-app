@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="com.inzwi.appui.MainActivity"
+            android:exported="true"
+            android:label="Inzwi"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- "Hey Google, open Inzwi" / the assistant gesture can start Inzwi too. -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="com.inzwi.appui.SettingsActivity"
+            android:exported="false"
+            android:label="Inzwi settings"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
+            android:name="com.inzwi.appui.SetupActivity"
+            android:exported="false"
+            android:label="Set up Inzwi"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+    </application>
+</manifest>

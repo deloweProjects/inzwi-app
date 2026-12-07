@@ -1,0 +1,175 @@
+<Window x:Class="Inzwi.AppUI.Views.HudWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Inzwi.AppUI.Controls"
+        Title="Inzwi"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+        SizeToContent="Height" Width="1120"
+        FontFamily="{StaticResource UiFont}" FontSize="24" Foreground="White"
+        AutomationProperties.Name="Inzwi">
+
+  <!-- The HUD, in two views:
+       Full    the panel: what Inzwi is doing, what you said, what she answered, Safety Lock, talk and
+               type. It floats at the bottom of the screen and never takes focus by itself. Drag it anywhere.
+       Corner  a small dot in the bottom-right corner that still shows what Inzwi is doing, so the user
+               works normally (with NVDA). Click it or press Ctrl + Alt + I to open the panel again.
+       Black and white only, maximum contrast. -->
+  <Grid>
+    <Border x:Name="Card" Margin="16" CornerRadius="28" BorderThickness="3" Padding="26,22"
+            Background="Black" BorderBrush="White">
+      <Border.Effect>
+        <DropShadowEffect BlurRadius="30" ShadowDepth="0" Opacity="0.7" Color="Black"/>
+      </Border.Effect>
+      <Border.LayoutTransform>
+        <ScaleTransform x:Name="Zoom" ScaleX="1" ScaleY="1"/>
+      </Border.LayoutTransform>
+
+      <StackPanel>
+        <!-- Header: orb · what she's doing · chips · language · settings · minimise -->
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+
+          <c:AgentOrb x:Name="Orb" Width="96" Height="96" Margin="0,0,20,0" VerticalAlignment="Center"/>
+
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock x:Name="StatusTitle" Text="Ready" FontFamily="{StaticResource DisplayFont}"
+                       FontSize="36" FontWeight="Bold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.Name="Status"/>
+            <TextBlock x:Name="StatusDetail" Text="Hold Ctrl + Space and speak" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+              <Border x:Name="TierChip" Style="{StaticResource Chip}">
+                <TextBlock x:Name="TierText" Text="CAIMEx Fast" FontWeight="SemiBold"/>
+              </Border>
+              <Border x:Name="ModeChip" Style="{StaticResource Chip}" Visibility="Collapsed">
+                <TextBlock x:Name="ModeText" FontWeight="SemiBold"/>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+
+          <Border Grid.Column="2" VerticalAlignment="Top" CornerRadius="15" Padding="3" Margin="16,0,12,0"
+                  Background="Black" BorderBrush="White" BorderThickness="2">
+            <StackPanel x:Name="LanguagePanel" Orientation="Horizontal" AutomationProperties.Name="Language">
+              <RadioButton x:Name="LangEn" Style="{StaticResource SegmentButton}" GroupName="lang" Content="English"
+                           Tag="en" AutomationProperties.Name="Language English" Click="Language_Click"/>
+              <RadioButton x:Name="LangSn" Style="{StaticResource SegmentButton}" GroupName="lang" Content="Shona"
+                           Tag="sn" AutomationProperties.Name="Language Shona" Click="Language_Click"/>
+              <RadioButton x:Name="LangNd" Style="{StaticResource SegmentButton}" GroupName="lang" Content="Ndebele"
+                           Tag="nd" AutomationProperties.Name="Language Ndebele" Click="Language_Click"/>
+            </StackPanel>
+          </Border>
+
+          <Button Grid.Column="3" x:Name="SettingsButton" Style="{StaticResource IconButton}"
+                  VerticalAlignment="Top" ToolTip="App settings (Ctrl + comma)" Margin="0,0,12,0"
+                  AutomationProperties.Name="App settings" Click="Settings_Click">
+            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE713;" FontSize="28"/>
+          </Button>
+
+          <Button Grid.Column="4" x:Name="MinimiseButton" Style="{StaticResource IconButton}"
+                  VerticalAlignment="Top" ToolTip="Minimise to the corner (Ctrl + Alt + I)"
+                  AutomationProperties.Name="Minimise Inzwi to the corner" Click="Minimise_Click">
+            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE921;" FontSize="28"/>
+          </Button>
+        </Grid>
+
+        <!-- Safety Lock: inverted (white panel, black text), two big answers. -->
+        <Border x:Name="LockPanel" Visibility="Collapsed" Margin="0,20,0,0" CornerRadius="18" Padding="22,18"
+                Background="White">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+              <TextBlock Text="Safety Lock: are you sure?" TextWrapping="Wrap" Foreground="Black" FontWeight="Black" FontSize="28"/>
+              <TextBlock x:Name="LockText" TextWrapping="Wrap" Foreground="Black" FontWeight="SemiBold" AutomationProperties.Name="What will happen"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="ConfirmButton" Style="{StaticResource PillButton}" Background="Black" Foreground="White"
+                      BorderBrush="Black" FontWeight="Black" MinWidth="190" Margin="0,0,16,0"
+                      Content="Confirm" AutomationProperties.Name="Confirm" Click="Confirm_Click"/>
+              <Button x:Name="CancelButton" Style="{StaticResource PillButton}" Background="White" Foreground="Black"
+                      BorderBrush="Black" BorderThickness="3" FontWeight="Black" MinWidth="190"
+                      Content="Cancel" AutomationProperties.Name="Cancel" Click="Cancel_Click"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- The conversation: what you said, what Inzwi said (bigger). -->
+        <Border x:Name="Conversation" Margin="0,20,0,0" CornerRadius="18" Padding="22,16"
+                Background="Black" BorderBrush="White" BorderThickness="2" Visibility="Collapsed">
+          <ScrollViewer x:Name="ConversationScroll" MaxHeight="260" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <TextBlock x:Name="YouText" TextWrapping="Wrap" AutomationProperties.Name="You said"/>
+              <TextBlock x:Name="ReplyText" TextWrapping="Wrap" FontSize="28" FontWeight="SemiBold" Margin="0,6,0,0"
+                         AutomationProperties.Name="Inzwi said"/>
+              <Border x:Name="ErrorBox" Margin="0,10,0,0" BorderBrush="White" BorderThickness="6,0,0,0" Padding="14,0,0,0" Visibility="Collapsed">
+                <TextBlock x:Name="ErrorText" TextWrapping="Wrap" FontWeight="Bold" AutomationProperties.Name="Problem"/>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+
+        <!-- Talk or type. -->
+        <Grid Margin="0,20,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Button x:Name="TalkButton" Style="{StaticResource PrimaryButton}" Margin="0,0,14,0" MinHeight="64"
+                  AutomationProperties.Name="Hold to talk, Control Space"
+                  PreviewMouseLeftButtonDown="Talk_Down" PreviewMouseLeftButtonUp="Talk_Up" LostMouseCapture="Talk_Lost">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="TalkIcon" FontFamily="{StaticResource IconFont}" Text="&#xE720;" FontSize="28"
+                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                         VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <TextBlock x:Name="TalkText" Text="Hold to talk · Ctrl + Space" FontWeight="Bold" TextWrapping="NoWrap"
+                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                         VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <TextBox Grid.Column="1" x:Name="CommandBox" Style="{StaticResource MonoTextBox}"
+                   AutomationProperties.Name="Type a command" KeyDown="CommandBox_KeyDown"/>
+          <TextBlock Grid.Column="1" x:Name="CommandHint" Text="Or type a command and press Enter"
+                     IsHitTestVisible="False" Margin="20,0,0,0" Foreground="#D9D9D9"
+                     VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+          <Button Grid.Column="2" x:Name="SendButton" Style="{StaticResource PillButton}" Margin="12,0,0,0"
+                  AutomationProperties.Name="Send" Click="Send_Click">
+            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE724;" FontSize="26"/>
+          </Button>
+        </Grid>
+
+        <TextBlock x:Name="Footer" Margin="0,14,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
+                   FontSize="24" Text="AI can make mistakes. Always check important forms."/>
+      </StackPanel>
+    </Border>
+
+    <!-- The corner dot: Inzwi minimised. Shows the state; click (or Enter, or Ctrl + Alt + I) opens the panel.
+         Drag it to move it. -->
+    <Button x:Name="MiniButton" Visibility="Collapsed" Width="104" Height="104" Margin="8"
+            HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
+            FocusVisualStyle="{StaticResource InzwiFocus}"
+            ToolTip="Open Inzwi (Ctrl + Alt + I)" AutomationProperties.Name="Open Inzwi"
+            PreviewMouseLeftButtonDown="Mini_MouseDown" PreviewMouseMove="Mini_MouseMove"
+            PreviewMouseLeftButtonUp="Mini_MouseUp" Click="Mini_Click">
+      <Button.Template>
+        <ControlTemplate TargetType="Button">
+          <!-- The orb ignores the mouse (it's drawn, not clicked), so this circle takes the clicks.
+               Alpha 1, not Transparent: a layered window lets fully transparent pixels click through. -->
+          <Grid>
+            <Ellipse Fill="#01000000"/>
+            <ContentPresenter/>
+          </Grid>
+        </ControlTemplate>
+      </Button.Template>
+      <c:AgentOrb x:Name="MiniOrb" Backed="True"/>
+    </Button>
+  </Grid>
+</Window>

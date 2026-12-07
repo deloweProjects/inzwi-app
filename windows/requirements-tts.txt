@@ -1,0 +1,11 @@
+# Offline TTS (src/speech/offline/mms_tts.py) — English + Shona via Meta MMS-TTS (CC-BY-NC 4.0, non-commercial).
+# CPU-only torch keeps the install small:
+#   .venv\Scripts\pip install -r requirements-tts.txt --extra-index-url https://download.pytorch.org/whl/cpu
+#   .venv\Scripts\python scripts\download_tts_models.py
+torch>=2.2
+transformers>=4.40
+huggingface_hub>=0.23
+scipy>=1.11
+numpy>=1.26
+# Natural English voice (src/speech/offline/local_voices.py, Kokoro-82M via ONNX on the CPU, Apache-2.0)
+kokoro-onnx>=0.4

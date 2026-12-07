@@ -1,0 +1,6 @@
+# Secrets anywhere in the repository: .env and any variant, but keep the templates
+.env
+.env.*
+!.env.example
+
+# Each app has its own .gitignore: windows/.gitignore, android/.gitignore

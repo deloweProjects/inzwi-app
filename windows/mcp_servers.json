@@ -1,0 +1,49 @@
+{
+  "_comment": "MCP servers Inzwi's brain can use (src/mcp_hub.py). Set enabled=false to turn one off. A copy in %APPDATA%\\Inzwi\\mcp_servers.json overrides this file. Tools that are not read-only always go through the Safety Lock.",
+  "servers": {
+    "files": {
+      "_why": "Find and read lecture notes, assignments and documents by voice; writes/moves need Confirm.",
+      "enabled": true,
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem",
+               "~/Documents", "~/Downloads", "~/Desktop", "~/OneDrive/Documents", "~/OneDrive/Desktop"],
+      "existing_paths_only": true,
+      "tools": ["read_text_file", "list_directory", "search_files", "get_file_info",
+                "list_allowed_directories", "directory_tree", "write_file", "create_directory", "move_file"]
+    },
+    "web": {
+      "_why": "Read a web page (e-learning portal notice, article) as clean text to summarise it without driving Chrome.",
+      "enabled": true,
+      "command": "uvx",
+      "args": ["mcp-server-fetch"],
+      "read_only": ["fetch"]
+    },
+    "time": {
+      "_why": "Exact time/date and time-zone conversion (deadlines, 'what time is it in London').",
+      "enabled": true,
+      "command": "uvx",
+      "args": ["mcp-server-time", "--local-timezone", "Africa/Harare"]
+    },
+    "memory": {
+      "_why": "Long-term knowledge graph (people, courses, deadlines) beyond the short user_profile facts.",
+      "enabled": false,
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-memory"],
+      "env": {"MEMORY_FILE_PATH": "%APPDATA%/Inzwi/memory_graph.jsonl"},
+      "tools": ["create_entities", "add_observations", "search_nodes", "open_nodes", "delete_observations"],
+      "read_only": ["search_nodes", "open_nodes", "create_entities", "add_observations"]
+    },
+    "browser": {
+      "_why": "Playwright browser automation with accessibility snapshots, for portals the Windows UIA tree reads badly. Opens its own browser; heavy, so off by default.",
+      "enabled": false,
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--browser", "chrome"]
+    },
+    "windows": {
+      "_why": "Extra Windows desktop control (Windows-MCP). Overlaps Inzwi's own UI Automation, so off by default.",
+      "enabled": false,
+      "command": "uvx",
+      "args": ["windows-mcp"]
+    }
+  }
+}

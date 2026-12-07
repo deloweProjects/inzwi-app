@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Inzwi's window: the HUD and the App Settings window, in WPF on .NET 10 (Windows 11 Fluent theme).
+       Python (src/appui/bridge.py) starts this app and talks to it over stdin/stdout, one JSON
+       message per line. Build: scripts/build_appui.ps1 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Inzwi.AppUI</AssemblyName>
+    <RootNamespace>Inzwi.AppUI</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <Product>Inzwi</Product>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn> <!-- ThemeMode (Fluent) is marked experimental -->
+  </PropertyGroup>
+
+</Project>

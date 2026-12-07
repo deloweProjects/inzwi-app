@@ -1,0 +1,38 @@
+# CAIMEx (OpenAI-compatible) client
+openai>=1.40
+python-dotenv>=1.0
+
+# Windows Accessibility Tree reading & clicking
+uiautomation>=2.0.18; sys_platform == "win32"
+
+# Floating HUD & highlight overlay
+PySide6>=6.6
+
+# Microphone recording
+sounddevice>=0.4.6
+scipy>=1.11
+numpy>=1.26
+
+# Screenshots for the vision fallback (agent loop + Gmail)
+Pillow>=10.0
+
+# Audio playback (TTS replies & chimes)
+pygame>=2.5
+
+# Global Ctrl+Space push-to-talk hotkey
+keyboard>=0.13.5
+
+# Backup TTS
+edge-tts>=6.1
+
+# Optional, offline sight (src/sight/offline): object finding runs SightBuddy's EfficientDet-Lite0
+# on LiteRT. Install with `pip install ai-edge-litert`, then run scripts/download_sight_models.py.
+# Webcam pictures need opencv-python. Reading text offline uses Windows' built-in OCR (no package).
+# ai-edge-litert>=2.4
+# opencv-python>=4.10
+
+# MCP tool servers (src/mcp_hub.py, mcp_servers.json); the servers themselves run via npx / uvx
+mcp>=1.10
+
+# Tests
+pytest>=8.0

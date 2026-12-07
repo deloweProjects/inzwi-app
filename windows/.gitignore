@@ -1,0 +1,31 @@
+# Secrets: .env and any variant (.env.local, .env.backup...), but keep the template
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Audio artifacts
+*.mp3
+*.wav
+
+# Offline TTS model cache (scripts/download_tts_models.py)
+models/
+
+# Packaging output (packaging/build.ps1) - too big for git; ship via GitHub Releases
+build/
+dist/
+installer/
+exe/
+.env.bak
+
+# Personal model choices (see providers.example.json and src/providers/README.md)
+providers.json
+
+# appui (C# window) build output
+src/appui/windows/bin/
+src/appui/windows/obj/

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inzwi_service_label">Inzwi</string>
+    <string name="inzwi_service_description">Lets Inzwi read the screen, tap and type for you, and gives you a button to talk to Inzwi. Inzwi asks before anything that sends, pays or deletes, and never reads password fields.</string>
+</resources>
